@@ -340,7 +340,18 @@ Each of these replaces a routine decision or manual update with an automatic one
 
 ## AI Usage Log
 
-**Tool used:** Claude Code (Anthropic), model Claude Opus 5.5, running as a coding agent in the Claude desktop app with access to my terminal, file system and a browser preview. All the code, tests and documentation in this repository were produced in that session at my direction. I made the product and platform decisions listed below and reviewed the result.
+**Tool:** Claude Code (Anthropic, model Claude Opus 5.5), used as a coding agent with access to my terminal, files and a browser preview.
+
+### How I worked with it
+
+I ran this task the way a tech lead runs work with an engineer on the team:
+
+- **I set the direction and owned the decisions.** I gave it the brief and asked for a plan before any code. I chose the stack, the platform and how it would be delivered.
+- **The AI did the implementation:** it wrote the code, tests and documentation, ran the type checker and tests, checked the running app in a browser, deployed it and pushed it.
+- **I reviewed its reasoning before accepting changes it proposed,** for example replacing Express with Hono. It explained each trade-off, and I accepted, adjusted or rejected them.
+- **I kept control of anything sensitive.** The AI never handled passwords: I signed in to Cloudflare and GitHub myself. It asked before acting on my accounts, such as switching which Cloudflare account Wrangler used.
+
+Being explicit about the split: **the code in this repository was written by the AI. The requirements, platform choices, approvals and final review are mine.**
 
 ### Interaction 1: planning
 
@@ -350,51 +361,58 @@ Each of these replaces a routine decision or manual update with an automatic one
 >
 > give me the plan first
 
-**Response (relevant output, condensed from the full reply):**
+**Response (relevant output, condensed):**
 
-> **Plan — Production Order Dashboard.**
-> - *Where it lives:* a new folder with npm workspaces: `server/` (Express API + SQLite + tests) and `client/` (Vue 3 + Pinia + test).
-> - *Tech:* Vue 3 + Vite + Pinia + TypeScript; Express + zod (schemas shared with the frontend); SQLite behind a repository layer so the move to Postgres is a single file; Vitest + Supertest and Vue Test Utils.
-> - *Backend:* routes → controllers → services → repositories, with a central error handler and a consistent `{ error: { code, message, details } }` shape.
->   - `GET` supports pagination, status filter and sort.
->   - `POST` validates input.
->   - `PATCH` follows a state machine (Pending ↔ In Progress → Completed): invalid moves return 409, unknown ids 404.
->   - Indexes on status and due_date; a pure priority-score function; JWT with a seeded demo manager.
-> - *Frontend:* `OrderTable`, `OrderForm`, `StatusBadge`, `StatusToggleButton`, `PriorityPill`, `Toast`. A `useOrdersStore` Pinia store. Optimistic status updates. Accessibility: real `<table>` semantics, `aria-describedby` errors, an `aria-live` toast region, focus rings, keyboard only.
-> - *Tests:* about 10–12 tests covering creation, validation, transitions, pagination, priority and auth; frontend list rendering and form validation.
-> - *README:* setup, choices, Mermaid architecture diagram, scalability (keyset pagination, indexes, Postgres + replicas, Redis, stateless API + load balancer, rate limiting), microservices path (order service + events → MES/inventory/notifications), testing strategy, assumptions, stakeholder paragraph, and this AI Usage Log.
-> - *Questions back to me:* folder location? TypeScript or JavaScript? deployment? GitHub push?
+> A plan with:
+> - a monorepo of `server/` (Express + SQLite + tests) and `client/` (Vue 3 + Pinia)
+> - TypeScript, with zod schemas shared by API and UI
+> - a layered backend (routes → services → repositories) with one central error format
+> - status changes as a state machine: Pending ↔ In Progress → Completed, invalid moves → 409
+> - indexes and pagination for scale, a pure priority-score function, JWT with a demo manager account
+> - accessible Vue components with optimistic updates
+> - about 10–12 tests and a full README
+>
+> It ended with four questions for me: folder location, TypeScript or JavaScript, deployment target, and GitHub push.
 
-**How I used it:** I accepted the plan and answered the four questions. The answers changed the design: choosing Cloudflare (below) forced the Express → Hono and SQLite → D1 changes.
+**What I did with it:** I reviewed the plan against the brief's evaluation criteria and accepted the architecture. I answered the four questions. Those answers changed the design, as described below.
 
-### Interaction 2: decisions and build
+### Interaction 2: my decisions, then the build
 
-**Prompt (exact, my email address redacted):**
+**Prompt (exact, email redacted):**
 
 > 1.Okay
 > 2.Typescript
 > 3.deploy on cloudfare. use [my-email] account
 > 4.just commit and push to github when ready
 
-**Response / output:** the agent built the whole repository in one session. It created files, installed packages, ran the type checker and tests, ran the app and checked it in a browser, then deployed and pushed. The output *is* this repository. The decisions it reported and justified:
+**My decisions and why:**
 
-- **Express → Hono.** Cloudflare Workers can't run Express, which depends on Node's `http` module. Hono has the same routing style and runs on both Node and Workers, so one codebase serves local development, tests and production. This change came from my deployment choice.
-- **SQLite via a `SqlDatabase` port with two adapters** (`node:sqlite` locally, D1 in production), sharing the same migration files.
-- **`node:sqlite` instead of `better-sqlite3`,** to avoid compiling a native add-on on Node 24.
-- **Self-review in the browser** found two problems, which it fixed before I saw them:
-  1. The default list began with weeks-old *completed* orders, because sorting by due date puts past dates first. It added a default **"Open"** filter (Pending + In Progress) and multi-status filtering in the API (`?status=pending,in_progress`), with tests.
-  2. At 1024px the seven-column table was cramped beside the form. It moved the form above the table below 1200px and made the form a single row there (CSS container query).
-- **Small UX fixes:** "Due date is required" for an empty date (it previously said "invalid"), and the action buttons no longer wrap.
-- **Cloudflare account mismatch:** it noticed Wrangler was logged in to a *different* Cloudflare account than the one I named, and asked before switching accounts. I approved and completed the Cloudflare sign-in myself.
+| Decision | Reason |
+|---|---|
+| **TypeScript** over JavaScript | Type safety across API and UI, and it shows the code quality expected at senior level. |
+| **Cloudflare** for hosting | A free tier that hosts the frontend, API and database together, with one deploy and a global edge network. |
+| **Public GitHub repo, pushed by the agent** | As the brief requires. |
 
-**How I used it / what I changed:**
+**What the AI built and reported back:**
 
-- The product and platform decisions were mine: TypeScript, Cloudflare, folder layout, pushing to GitHub, and approving the Cloudflare account switch.
-- I accepted the agent's architecture and the Hono/D1 substitution after reviewing its reasoning, which is recorded in [Technical choices](#technical-choices).
-- I signed in to Cloudflare and GitHub myself. The agent never handled passwords.
+- Because I chose Cloudflare, it proposed **Hono instead of Express** (Express can't run on Workers) and **Cloudflare D1 instead of a SQLite file**. It kept one codebase that runs locally on Node and in production on Cloudflare. I reviewed the reasoning and approved it. The trade-offs are in [Technical choices](#technical-choices).
+- It checked its own work in a browser and fixed two issues:
+  1. The list opened on old completed orders. It added an **"Open"** default filter.
+  2. The layout was cramped at laptop widths. It made the form stack above the table.
+- It found that Wrangler was signed in to a **different Cloudflare account** than the one I named, and asked before switching. I approved and did the Cloudflare sign-in myself.
 
-### What I'd keep doing differently with AI on a real team
+**Output:** this repository and the live deployment. 40 automated tests pass, and a smoke test against the live site passed.
 
-- Treat the agent's output as a pull request: read every file and run the tests and the app myself before merging.
-- Keep the agent's design decisions in the README or an ADR (as above), so reviewers can challenge the reasoning, not just the code.
-- Never paste secrets or customer data into prompts. Secrets live only in `wrangler secret` / environment variables, never in the repository.
+### Follow-up prompts
+
+After delivery, I asked the agent:
+
+- to explain its approach, its choices and what it would do with more time (summarised in this README)
+- to restructure this log so it states clearly what I did and what the AI did
+
+### What I'd keep doing with AI on a real team
+
+- **Treat AI output as a pull request.** Read it, run the tests and the app, and be able to explain every part before merging.
+- **Have the AI write down its decisions and trade-offs** (as in this README), so reviewers can challenge the reasoning, not just the code.
+- **Keep humans in charge of accounts, secrets and production access.** Never paste secrets or customer data into prompts.
+- **Be transparent about what the AI produced.** It is part of being able to trust the codebase.
