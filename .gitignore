@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.wrangler/
+.dev.vars
+.env
+*.log
+
+# Local SQLite database and generated seed SQL
+server/data/
+server/seed/
+*.db
+*.db-shm
+*.db-wal

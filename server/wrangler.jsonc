@@ -1,0 +1,22 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "sudu-production-orders",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  // One Worker serves both the dashboard and the API: same origin, no CORS.
+  "assets": {
+    "directory": "../client/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sudu-orders",
+      "database_id": "353f8d21-ecc7-4dd2-a7a9-4767f6bff47a",
+      "migrations_dir": "migrations"
+    }
+  ]
+  // Secrets (not in this file): `wrangler secret put JWT_SECRET`
+}

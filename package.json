@@ -1,0 +1,26 @@
+{
+  "name": "sudu-production-orders",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Production Order Dashboard for the SuDu AI ERP platform (Vue 3 + Pinia, Hono API on Node / Cloudflare Workers, SQLite / D1).",
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm:dev -w server\" \"npm:dev -w client\"",
+    "build": "npm run build -w client",
+    "test": "npm test -w server && npm test -w client",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "deploy": "npm run build && npm run deploy -w server"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "typescript": "~5.9"
+  }
+}
